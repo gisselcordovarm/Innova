@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TecnoInnova - Sistema Integrado (SIT)</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- FontAwesome para Iconos -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Hojas de Estilo -->
+    <link rel="stylesheet" href="style.css">
+    <!-- Supabase JS Client library via CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+    <!-- Notificaciones flotantes -->
+    <div id="toast-container" class="toast-container"></div>
+
+    <!-- Pantalla de Configuración Inicial (si no hay llaves de Supabase) -->
+    <div id="config-overlay" class="overlay hidden">
+        <div class="modal">
+            <div class="modal-header">
+                <h2><i class="fa-solid fa-gears icon-accent"></i> Configuración de Supabase</h2>
+            </div>
+            <div class="modal-body">
+                <p>Para conectar este sitio con su base de datos en Supabase, ingrese sus credenciales del proyecto. Puede encontrarlas en <strong>Project Settings > API</strong> en su panel de Supabase.</p>
+                <form id="config-form">
+                    <div class="form-group">
+                        <label for="supabase-url">SUPABASE_URL</label>
+                        <input type="url" id="supabase-url" placeholder="https://xxxxxxxxxxxxxxxxxxxx.supabase.co" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="supabase-key">SUPABASE_ANON_KEY</label>
+                        <input type="password" id="supabase-key" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." required>
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-block">Guardar y Conectar</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Pantalla de Autenticación (Login / Registro) -->
+    <div id="auth-container" class="auth-wrapper">
+        <div class="auth-card">
+            <div class="auth-header">
+                <div class="logo">
+                    <i class="fa-solid fa-circle-nodes logo-icon"></i>
+                    <span>TecnoInnova</span>
+                </div>
+                <p id="auth-subtitle">Inicie sesión para acceder al panel de administración de la empresa (SIT)</p>
+            </div>
+
+            <!-- Selector de Pestaña Auth -->
+            <div class="auth-tabs">
+                <button class="auth-tab-btn active" id="tab-login" onclick="switchAuthTab('login')">Iniciar Sesión</button>
+                <button class="auth-tab-btn" id="tab-signup" onclick="switchAuthTab('signup')">Crear Cuenta</button>
+            </div>
+
+            <!-- Formulario Login -->
+            <form id="login-form" class="auth-form">
+                <div class="form-group">
+                    <label for="login-email"><i class="fa-regular fa-envelope"></i> Correo Electrónico</label>
+                    <input type="email" id="login-email" required placeholder="correo@tecnoinnova.com">
+                </div>
+                <div class="form-group">
+                    <label for="login-password"><i class="fa-solid fa-lock"></i> Contraseña</label>
+                    <input type="password" id="login-password" required placeholder="••••••••">
+                </div>
+                <button type="submit" class="btn btn-primary btn-block">Ingresar</button>
+            </form>
+
+            <!-- Formulario Registro -->
+            <form id="signup-form" class="auth-form hidden">
+                <div class="form-group">
+                    <label for="signup-email"><i class="fa-regular fa-envelope"></i> Correo Electrónico</label>
+                    <input type="email" id="signup-email" required placeholder="ejemplo@tecnoinnova.com">
+                </div>
+                <div class="form-group">
+                    <label for="signup-password"><i class="fa-solid fa-lock"></i> Contraseña</label>
+                    <input type="password" id="signup-password" required placeholder="Mínimo 6 caracteres" minlength="6">
+                </div>
+                <button type="submit" class="btn btn-success btn-block">Registrarse</button>
+            </form>
+
+            <div class="auth-footer">
+                <p>¿No está conectado a Supabase? <a href="#" id="open-config-btn">Configurar credenciales</a></p>
+                <p style="margin-top: 10px; font-size: 0.75rem; color: var(--text-muted);">SIT - Sistema Integrado TecnoInnova S.A.</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Panel de Control Principal (Dashboard) - Oculto por defecto -->
+    <div id="app-container" class="dashboard-wrapper hidden">
+        <!-- Barra de Navegación Lateral (Sidebar) -->
+        <aside class="sidebar">
+            <div class="sidebar-brand">
+                <i class="fa-solid fa-circle-nodes logo-icon"></i>
+                <span>TecnoInnova</span>
+            </div>
+            
+            <div class="user-profile-section">
+                <div class="user-avatar">
+                    <i class="fa-solid fa-user-tie"></i>
+                </div>
+                <div class="user-info">
+                    <span id="user-display-email" class="user-email">cargando...</span>
+                    <span class="user-role">Administrador</span>
+                </div>
+            </div>
+
+            <nav class="sidebar-menu">
+                <button class="nav-item active" data-tab="clientes" onclick="switchDashboardTab('clientes')">
+                    <i class="fa-solid fa-users"></i>
+                    <span>Clientes (D2)</span>
+                </button>
+                <button class="nav-item" data-tab="pedidos" onclick="switchDashboardTab('pedidos')">
+                    <i class="fa-solid fa-clipboard-list"></i>
+                    <span>Pedidos (D1)</span>
+                </button>
+                <button class="nav-item" data-tab="productos" onclick="switchDashboardTab('productos')">
+                    <i class="fa-solid fa-box-open"></i>
+                    <span>Productos (D3)</span>
+                </button>
+                <button class="nav-item" data-tab="tecnicos" onclick="switchDashboardTab('tecnicos')">
+                    <i class="fa-solid fa-user-gear"></i>
+                    <span>Técnicos (D4)</span>
+                </button>
+                <button class="nav-item" data-tab="instalaciones" onclick="switchDashboardTab('instalaciones')">
+                    <i class="fa-solid fa-wrench"></i>
+                    <span>Instalaciones</span>
+                </button>
+                <button class="nav-item" data-tab="facturas" onclick="switchDashboardTab('facturas')">
+                    <i class="fa-solid fa-file-invoice-dollar"></i>
+                    <span>Facturas (D5)</span>
+                </button>
+                <button class="nav-item" data-tab="seguimiento_postventa" onclick="switchDashboardTab('seguimiento_postventa')">
+                    <i class="fa-solid fa-star-half-stroke"></i>
+                    <span>Calidad (D6)</span>
+                </button>
+                <button class="nav-item" data-tab="detalle_materiales" onclick="switchDashboardTab('detalle_materiales')">
+                    <i class="fa-solid fa-dolly"></i>
+                    <span>Materiales</span>
+                </button>
+            </nav>
+
+            <div class="sidebar-footer">
+                <button id="logout-btn" class="btn btn-outline btn-block">
+                    <i class="fa-solid fa-arrow-right-from-bracket"></i> Cerrar Sesión
+                </button>
+            </div>
+        </aside>
+
+        <!-- Contenedor de Contenido Principal -->
+        <main class="main-content">
+            <!-- Encabezado de la Sección -->
+            <header class="main-header">
+                <div class="header-title">
+                    <h1 id="current-section-title">Clientes</h1>
+                    <p id="current-section-desc">Módulo Maestro de Clientes - SIT</p>
+                </div>
+                <div class="header-actions">
+                    <button class="btn btn-outline" id="refresh-data-btn" title="Refrescar Datos">
+                        <i class="fa-solid fa-rotate"></i>
+                    </button>
+                    <button class="btn btn-primary" id="open-form-btn">
+                        <i class="fa-solid fa-plus"></i> <span id="add-btn-text">Nuevo Registro</span>
+                    </button>
+                </div>
+            </header>
+
+            <!-- Sección de Contenido de Datos -->
+            <div class="content-body">
+                <!-- Tarjetas de Resumen (Métricas Rápidas) -->
+                <div class="metrics-grid">
+                    <div class="metric-card">
+                        <div class="metric-icon bg-soft-primary"><i class="fa-solid fa-users text-primary"></i></div>
+                        <div class="metric-data">
+                            <span class="metric-label">Clientes</span>
+                            <span class="metric-value" id="metric-clientes">0</span>
+                        </div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-icon bg-soft-warning"><i class="fa-solid fa-clipboard-list text-warning"></i></div>
+                        <div class="metric-data">
+                            <span class="metric-label">Pedidos</span>
+                            <span class="metric-value" id="metric-pedidos">0</span>
+                        </div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-icon bg-soft-success"><i class="fa-solid fa-box-open text-success"></i></div>
+                        <div class="metric-data">
+                            <span class="metric-label">Productos</span>
+                            <span class="metric-value" id="metric-productos">0</span>
+                        </div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-icon bg-soft-info"><i class="fa-solid fa-wrench text-info"></i></div>
+                        <div class="metric-data">
+                            <span class="metric-label">Instalaciones</span>
+                            <span class="metric-value" id="metric-instalaciones">0</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tabla de Visualización de Datos -->
+                <div class="data-card">
+                    <div class="table-container">
+                        <table id="data-table">
+                            <thead id="table-head">
+                                <!-- Se llena dinámicamente -->
+                            </thead>
+                            <tbody id="table-body">
+                                <!-- Se llena dinámicamente -->
+                            </tbody>
+                        </table>
+                        <div id="table-loader" class="loader-wrapper hidden">
+                            <div class="loader"></div>
+                            <span>Conectando con Supabase...</span>
+                        </div>
+                        <div id="table-empty" class="empty-state hidden">
+                            <i class="fa-solid fa-folder-open"></i>
+                            <p>No se encontraron datos en esta tabla.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Modal del Formulario de Entrada (Crear Registro) -->
+    <div id="form-overlay" class="overlay hidden">
+        <div class="modal">
+            <div class="modal-header">
+                <h2 id="form-modal-title">Agregar Registro</h2>
+                <button class="close-modal-btn" id="close-form-btn">&times;</button>
+            </div>
+            <div class="modal-body">
+                <!-- Formulario Dinámico -->
+                <form id="crud-form">
+                    <div id="form-fields-container"></div>
+                    <div class="form-actions">
+                        <button type="button" class="btn btn-outline" id="cancel-form-btn">Cancelar</button>
+                        <button type="submit" class="btn btn-primary" id="save-form-btn">Guardar</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Script de la aplicación -->
+    <script src="app.js"></script>
+</body>
+</html>
